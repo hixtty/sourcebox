@@ -14,7 +14,8 @@ printf 'BASE_URL=https://asst.qzz.io\nADMIN_TOKEN=%s\nCACHE_SECONDS=600\n' "$(he
 # "unable to open database file: out of memory (14)"
 sudo mkdir -p data && sudo chown -R 10001:10001 data
 
-sudo docker compose up -d --build
+sudo docker compose pull
+sudo docker compose up -d
 sudo docker logs sourcebox | tail -5   # 会打印 admin dashboard 地址
 ```
 

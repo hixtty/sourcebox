@@ -125,20 +125,61 @@ web                         Vue 3 + TS 前端
 
 首次启动时，如果数据库为空，SourceBox 会尝试读取 `config.yml`（`SEED_CONFIG` 指定路径、`DATA_DIR/config.yml`、`/app/config.yml`），导入其中的 `source.*` 元数据和 `repositories` 列表。之后以 SQLite 为准，`config.yml` 不再被写入。
 
-## Docker 镜像
+## Docker 部署
 
-推送到 `main` 或打 `v*` 标签时，GitHub Actions（`.github/workflows/docker.yml`）会自动构建 `linux/amd64` 与 `linux/arm64` 镜像并推送到 `ghcr.io/hixtty/sourcebox`：
+镜像由 GitHub Actions（`.github/workflows/docker.yml`）构建：推送到 `main` 或打 `v*` 标签时，会自动构建 `linux/amd64` 与 `linux/arm64` 镜像并推送到 `ghcr.io/hixtty/sourcebox`：
 
 - `main` 分支：`latest`、`main`、`sha-<commit>`
 - `v*` 标签：对应版本号（如 `1.2.3`）与 `sha-<commit>`
 
-服务器上更新时不用重新构建，拉取即可：
+首次推送后 GHCR 上的包默认是私有：在仓库的 Packages 设置里把 `sourcebox` 改为 Public，或者先在服务器上 `docker login ghcr.io` 再拉取。
+
+### docker compose（推荐）
 
 ```bash
-docker compose pull && docker compose up -d
+git clone https://github.com/hixtty/sourcebox.git ~/sourcebox
+cd ~/sourcebox
+cp .env.example .env      # 填写 BASE_URL / ADMIN_TOKEN / GITHUB_TOKEN，端口默认 8080
+
+# 容器以 UID 10001 运行，挂载目录必须先交给它，否则 SQLite 会报
+# "unable to open database file: out of memory (14)"
+sudo mkdir -p data && sudo chown -R 10001:10001 data
+
+sudo docker compose pull
+sudo docker compose up -d
+sudo docker logs sourcebox | tail -5   # 打印 admin dashboard 地址
 ```
 
-首次推送后，GHCR 上的包默认是私有：在仓库的 Packages 设置里把 `sourcebox` 改为 Public，或者先在服务器上 `docker login ghcr.io` 再拉取。
+更新时拉取新镜像重建容器，数据在 `./data` 里不会丢：
+
+```bash
+cd ~/sourcebox && git pull && sudo docker compose pull && sudo docker compose up -d
+```
+
+### docker run
+
+不克隆仓库时可以直接运行镜像，同样要先准备数据目录：
+
+```bash
+sudo mkdir -p ~/sourcebox/data && sudo chown -R 10001:10001 ~/sourcebox/data
+
+sudo docker run -d --name sourcebox --restart unless-stopped \
+  -p 8080:8080 \
+  -v ~/sourcebox/data:/data \
+  -e BASE_URL=https://store.example.com \
+  -e ADMIN_TOKEN=<你的密码> \
+  ghcr.io/hixtty/sourcebox:latest
+```
+
+`PORT` 改为非 8080 时，同时调整 `-p <PORT>:<PORT>` 并加上 `-e PORT=<PORT>`；`BASE_URL` 留空时按 `http://localhost:<PORT>` 推导。
+
+### 取回后台路径
+
+路径存在数据库 `kv.admin_path`，重启不变。日志里每次启动都会打印；也可以：
+
+```bash
+sudo docker exec sourcebox ./sourcebox -print-admin-path
+```
 
 ## 部署在反向代理 / Cloudflare Tunnel 后面
 
