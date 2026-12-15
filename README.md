@@ -13,9 +13,12 @@
 ## 快速开始
 
 ```bash
-cp .env.example .env      # 按需填写 BASE_URL / ADMIN_TOKEN / GITHUB_TOKEN
-docker compose up -d --build
+cp .env.example .env      # 按需填写 BASE_URL / ADMIN_TOKEN / GITHUB_TOKEN / PORT
+docker compose pull       # 拉取 GHCR 上的预构建镜像
+docker compose up -d
 ```
+
+也可以直接本地构建：`docker compose up -d --build`。
 
 容器起来后看日志里的后台地址（形如 `http://localhost:8080/p-8hhkntcjt4scm68a/`）：
 
@@ -27,13 +30,15 @@ docker compose up -d --build
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
-| `BASE_URL` | `http://localhost:8080` | 对外地址，会写进 `source.json` 的图标与下载链接 |
+| `BASE_URL` | `http://localhost:<PORT>` | 对外地址，会写进 `source.json` 的图标与下载链接；留空时按 `PORT` 推导 |
 | `ADMIN_PATH` | 自动生成 | 后台入口路径段。留空则首次启动随机生成并存入数据库，可用 `./sourcebox -print-admin-path` 取回 |
 | `ADMIN_TOKEN` | 空 | 设置后仪表盘需要登录；留空则任何人可管理 |
 | `GITHUB_TOKEN` | 空 | 可选。GitHub API 限额从 60 次/小时提升到 5000 次/小时 |
 | `CACHE_SECONDS` | `600` | Release 数据缓存时长，可在设置页覆盖 |
 | `DATA_DIR` | `./data` | SQLite 与图标缓存目录 |
-| `PORT` | `8080` | 监听端口 |
+| `PORT` | `8080` | 监听端口，同时作为 `docker-compose.yml` 映射的宿主机端口 |
+
+`.env` 会被 `docker compose` 和本地直接运行的后端读取；进程里已经导出的同名环境变量优先。
 
 > 源的 JSON、图标和后台页面共用同一段随机路径：`/<ADMIN_PATH>/source.json`、`/<ADMIN_PATH>/<slug>.json`、`/<ADMIN_PATH>/icons/*`、`/<ADMIN_PATH>/source-icon.png`。根路径 `/`、`/source.json`、`/api/*`、`/icons/*` 一律 404，未认证的只有 `/health`（不含任何地址信息）。
 
@@ -63,14 +68,14 @@ docker compose up -d --build
 ## 本地开发
 
 ```bash
-# 后端（Go 1.24+）
+# 后端（Go 1.24+），会读取当前目录的 .env
 go mod download
 go run .            # http://localhost:8080
 
 # 前端（另开终端）
 cd web
 npm install
-npm run dev        # http://localhost:5173，/api 会代理到 8080
+npm run dev        # http://localhost:5173，/api 会代理到 127.0.0.1:<PORT>
 ```
 
 生产构建：
@@ -119,6 +124,21 @@ web                         Vue 3 + TS 前端
 ## 从 GithubStore 迁移
 
 首次启动时，如果数据库为空，SourceBox 会尝试读取 `config.yml`（`SEED_CONFIG` 指定路径、`DATA_DIR/config.yml`、`/app/config.yml`），导入其中的 `source.*` 元数据和 `repositories` 列表。之后以 SQLite 为准，`config.yml` 不再被写入。
+
+## Docker 镜像
+
+推送到 `main` 或打 `v*` 标签时，GitHub Actions（`.github/workflows/docker.yml`）会自动构建 `linux/amd64` 与 `linux/arm64` 镜像并推送到 `ghcr.io/hixtty/sourcebox`：
+
+- `main` 分支：`latest`、`main`、`sha-<commit>`
+- `v*` 标签：对应版本号（如 `1.2.3`）与 `sha-<commit>`
+
+服务器上更新时不用重新构建，拉取即可：
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+首次推送后，GHCR 上的包默认是私有：在仓库的 Packages 设置里把 `sourcebox` 改为 Public，或者先在服务器上 `docker login ghcr.io` 再拉取。
 
 ## 部署在反向代理 / Cloudflare Tunnel 后面
 

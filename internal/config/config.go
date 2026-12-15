@@ -25,6 +25,8 @@ type Config struct {
 
 // Load reads the environment, falling back to local-friendly defaults.
 func Load() Config {
+	loadDotEnv(".env")
+
 	port := envInt("PORT", 8080)
 	baseURL := strings.TrimRight(envString("BASE_URL", "http://localhost:"+strconv.Itoa(port)), "/")
 
@@ -60,6 +62,37 @@ func (c Config) Addr() string {
 }
 
 func (c Config) SecureCookies() bool { return strings.HasPrefix(c.BaseURL, "https://") }
+
+// loadDotEnv reads KEY=VALUE pairs from path without overriding variables
+// already present in the process environment.
+func loadDotEnv(path string) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		line = strings.TrimPrefix(line, "export ")
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(key)
+		value = strings.TrimSpace(value)
+		if len(value) >= 2 && ((value[0] == '"' && value[len(value)-1] == '"') || (value[0] == '\'' && value[len(value)-1] == '\'')) {
+			value = value[1 : len(value)-1]
+		}
+		if key == "" {
+			continue
+		}
+		if _, exists := os.LookupEnv(key); !exists {
+			os.Setenv(key, value)
+		}
+	}
+}
 
 func envString(key, fallback string) string {
 	if value := strings.TrimSpace(os.Getenv(key)); value != "" {

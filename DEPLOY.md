@@ -20,9 +20,13 @@ sudo docker logs sourcebox | tail -5   # 会打印 admin dashboard 地址
 
 ## 更新
 
+镜像由 GitHub Actions 推送到 `ghcr.io/hixtty/sourcebox`，服务器拉取即可：
+
 ```bash
-cd ~/sourcebox && git pull && sudo docker compose up -d --build
+cd ~/sourcebox && git pull && sudo docker compose pull && sudo docker compose up -d
 ```
+
+如果改动了 `docker-compose.yml` 或想本地重建，仍可用 `sudo docker compose up -d --build`。
 
 ## 取回后台路径
 
