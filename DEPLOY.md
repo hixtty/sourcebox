@@ -10,10 +10,6 @@ cd ~/sourcebox
 
 printf 'BASE_URL=https://asst.qzz.io\nADMIN_TOKEN=%s\nCACHE_SECONDS=600\n' "$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)" > .env
 
-# 容器以 UID 10001 运行，挂载目录必须先交给它，否则 SQLite 会报
-# "unable to open database file: out of memory (14)"
-sudo mkdir -p data && sudo chown -R 10001:10001 data
-
 sudo docker compose pull
 sudo docker compose up -d
 sudo docker logs sourcebox | tail -5   # 会打印 admin dashboard 地址
@@ -34,7 +30,7 @@ cd ~/sourcebox && git pull && sudo docker compose pull && sudo docker compose up
 路径存在数据库 `kv.admin_path`，重启不变。日志里每次启动都会打印；也可以：
 
 ```bash
-sudo docker exec sourcebox ./sourcebox -print-admin-path
+sudo docker exec -u sourcebox sourcebox ./sourcebox -print-admin-path
 ```
 
 ## Cloudflare Tunnel
